@@ -58,6 +58,8 @@ def make_message() -> Callable[..., dict[str, Any]]:
         status: str = "success",
         live: bool = False,
         agent: dict[str, Any] | str | None = None,
+        duration_ms: int | None = None,
+        cost: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         if agent is None and role == "assistant":
             agent = {"id": "agt_1", "name": "Support"}
@@ -74,6 +76,8 @@ def make_message() -> Callable[..., dict[str, Any]]:
             "structured_output": None,
             "files": [],
             "agent": agent,
+            "duration_ms": duration_ms,
+            "cost": cost,
         }
 
     return _make

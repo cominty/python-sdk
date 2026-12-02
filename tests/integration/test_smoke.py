@@ -2,12 +2,21 @@ from __future__ import annotations
 
 import asyncio
 import os
+from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
 
-from cominty_sdk import AsyncCominty, ConflictError, McpServerOut, MessageStatus, NotFoundError
+from cominty_sdk import (
+    AsyncCominty,
+    ConflictError,
+    McpServerOut,
+    MessageStatus,
+    NotFoundError,
+    ThreadSummary,
+    events,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -27,6 +36,66 @@ def agent_id() -> str:
     if not agent:
         pytest.skip("COMINTY_AGENT_ID not set")
     return agent
+
+
+@pytest.fixture
+def dev_only() -> None:
+    # The cost and event fields of ENG-1154 are deployed on dev only for now.
+    if "ds-dev" not in os.environ.get("COMINTY_BASE_URL", ""):
+        pytest.skip("COMINTY_BASE_URL must point at https://ds-dev.cominty.com")
+
+
+@pytest.mark.asyncio
+async def test_run_reports_cost_duration_and_event_fields(
+    creds: tuple[str, str], agent_id: str, dev_only: None
+) -> None:
+    api_key, user_id = creds
+    async with AsyncCominty(api_token=api_key, user_id=user_id) as client:
+        run = await client.chat.start(
+            agent_id=agent_id, message="Write 'hello' to a file named pong.txt, then say done."
+        )
+        streamed = [event async for event in run]
+        message = await run.result()
+
+        results = [e for e in streamed if isinstance(e, events.Result)]
+        assert results
+        assert results[0].data.duration_ms is not None
+        assert results[0].data.cost.cache_read_tokens is not None
+        llm_successes = [
+            e for e in streamed if isinstance(e, events.LlmStep) and e.status == "success"
+        ]
+        assert any(e.data.cost is not None for e in llm_successes)
+        tool_runs = [
+            e for e in streamed if isinstance(e, events.ToolCall) and e.status == "running"
+        ]
+        assert all(isinstance(e.data.arguments, dict) for e in tool_runs)
+
+        assert message.duration_ms is not None
+        assert message.cost is not None
+        assert isinstance(message.cost.total, Decimal)
+
+
+@pytest.mark.asyncio
+async def test_old_threads_still_parse(creds: tuple[str, str], dev_only: None) -> None:
+    api_key, user_id = creds
+    async with AsyncCominty(api_token=api_key, user_id=user_id) as client:
+        summaries: list[ThreadSummary] = []
+        for page in range(3):  # bounded walk towards the oldest threads
+            batch = await client.threads.list(limit=20, page=page)
+            summaries.extend(batch)
+            if len(batch) < 20:
+                break
+        if not summaries:
+            pytest.skip("this user has no existing thread")
+
+        for summary in summaries[-20:]:
+            thread = await client.threads.get(summary.id)
+            for message in thread.messages:
+                assert message.duration_ms is None or isinstance(message.duration_ms, int)
+                assert message.cost is None or isinstance(message.cost.total, Decimal)
+                for raw_event in message.events or []:
+                    if "correlation_id" in raw_event:
+                        events.parse_event(raw_event)
 
 
 @pytest.mark.asyncio
