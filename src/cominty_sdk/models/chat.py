@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
+from decimal import Decimal
 from enum import Enum
 from typing import Annotated, Any, Literal, Union
 from uuid import UUID
@@ -42,6 +43,7 @@ __all__ = [
     "ShareLink",
     "FileUploadPermission",
     "ConversationFile",
+    "MessageCost",
     "Message",
     "ThreadSummary",
     "Thread",
@@ -247,6 +249,25 @@ class ConversationFile(BaseModel):
     url: str
 
 
+class MessageCost(BaseModel):
+    """Cost of an assistant message. Amounts are decimal strings on the wire."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    input_tokens: int | None = None
+    """Input tokens, cache reads and writes included."""
+    cache_read_tokens: int | None = None
+    cache_write_tokens: int | None = None
+    """``None`` on messages created before this field existed."""
+    input_cost: Decimal | None = None
+    output_tokens: int | None = None
+    output_cost: Decimal | None = None
+    extra_cost: Decimal | None = None
+    """Paid tool costs. ``None`` when no paid tool ran."""
+    total: Decimal
+    """Run cost to bill."""
+
+
 class Message(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -268,6 +289,12 @@ class Message(BaseModel):
     agent: Agent | Literal["ARCHIVED"] | None
     """The agent that handled this message. ``"ARCHIVED"`` if the original
     agent has since been deleted; ``None`` before one is assigned."""
+    duration_ms: int | None = None
+    """Agent run duration in milliseconds. ``None`` for a running or failed message,
+    for one created before this field existed, and for a cancelled run until the run
+    stops: read the thread again a few seconds after cancelling."""
+    cost: MessageCost | None = None
+    """Cost of the run. ``None`` in the same cases as ``duration_ms``."""
 
 
 class ThreadSummary(BaseModel):

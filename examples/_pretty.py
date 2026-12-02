@@ -121,13 +121,24 @@ def _describe(event: events.AnyEvent) -> tuple[str, str, str, str, str]:
 
     if isinstance(event, events.ToolCall):
         detail = event.data.error or event.data.message or event.data.name
-        return "🔧", "tool", detail, event.status, status_style
+        meta = event.status
+        if event.data.cost is not None:
+            meta += f" ${event.data.cost.total}"
+        if event.data.truncated:
+            meta += " (cut)"
+        return "🔧", "tool", detail, meta, status_style
     if isinstance(event, events.LlmStep):
-        return "🧠", "think", event.data.description, event.data.model, "dim cyan"
+        meta = event.data.model
+        if event.data.cost is not None:
+            meta += f" ${event.data.cost.total}"
+        return "🧠", "think", event.data.description, meta, "dim cyan"
     if isinstance(event, events.Result):
-        return "💰", "result", f"${event.data.cost.total}", event.status, status_style
+        duration = event.data.duration_ms
+        meta = event.status if duration is None else f"{event.status} {duration / 1000:.1f}s"
+        return "💰", "result", f"${event.data.cost.total}", meta, status_style
     if isinstance(event, events.IntermediaryUpdate):
-        return "📝", "update", event.data.message, event.status, status_style
+        meta = f"{event.status} (cut)" if event.data.truncated else event.status
+        return "📝", "update", event.data.message, meta, status_style
     if isinstance(event, events.UploadingFile):
         return "📤", "upload", event.data.filename, event.status, status_style
     if isinstance(event, (events.WaitingForStart, events.SettingUpSandbox)):
