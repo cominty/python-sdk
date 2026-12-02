@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-02
+
+### Added
+- Run cost and duration. `Message.duration_ms` and `Message.cost` (new `MessageCost`: tokens,
+  `input_cost`, `output_cost`, `extra_cost`, `total`, all amounts as `Decimal`) are set on
+  finished assistant messages and are `None` for a running, failed or older message. A
+  cancelled run gets them a few seconds after the cancel call: read the thread again.
+  `MessageCost.total` is the amount to bill.
+- Events: `LlmStep.data.cost` (new `events.LlmCallCost`) and `LlmStep.data.truncated`,
+  `IntermediaryUpdate.data.truncated`, and on `ToolCall.data`: `arguments`, `truncated`,
+  `meta_arguments` and `cost` (new `events.ToolCallCost` and `events.CostBreakdownItem`, paid
+  tools only). A missing `truncated` is `False`.
+- `Result.data.duration_ms` and, on `Result.data.cost`: `cache_read_tokens`,
+  `cache_write_tokens`, `extra_cost` and `extra_breakdown`. They stay `None` when an older
+  worker did not send them.
+
+### Changed
+- Server side, `ToolCall.data.message` on `success` now holds the (bounded) tool output instead
+  of `"<tool> run succeeded"`, and `ToolCall.data.error` is always
+  `"Unexpected error while running the tool"`. Update code that matched the old strings.
+- Release workflow: `actions/upload-artifact` v4 to v6 and `actions/download-artifact` v4 to
+  v7 (Node.js 24). Dev dependency `ruff` 0.16.8 to 0.17.6.
+
+### Deprecated
+- `events.Cost.cached_tokens`: same value as `cache_read_tokens`, read that one instead.
+
 ## [1.2.0] - 2026-11-03
 
 ### Added
@@ -267,7 +293,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial async client `AsyncCominty` covering threads, chat, messages
   (send/stream/export/cancel), files (upload/download), usage, and API tokens.
 
-[Unreleased]: https://github.com/cominty/python-sdk/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/cominty/python-sdk/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/cominty/python-sdk/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/cominty/python-sdk/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/cominty/python-sdk/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/cominty/python-sdk/compare/v0.5.0...v1.0.0

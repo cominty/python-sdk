@@ -115,10 +115,30 @@ async for event in run:
     elif isinstance(event, events.LlmStep):
         print(f"llm  {event.data.description}")
     elif isinstance(event, events.Result):
-        print(f"cost {event.data.cost.total}")
+        print(f"cost {event.data.cost.total} in {event.data.duration_ms} ms")
 
 print("FINAL:", await run.text())  # available after the stream drains
 ```
+
+Tool calls carry what they received and returned: `ToolCall.data.arguments` on
+`running`, `ToolCall.data.message` (the output) on `success`. Both are bounded
+before they reach you: check `data.truncated` to know whether you see the full
+content. Paid tools (image, video, music) also carry `data.cost`.
+
+### Read the cost of a run
+
+The finished message holds the cost and the duration of the run. Amounts are
+`Decimal`, never `float`.
+
+```python
+message = await run.result()
+if message.cost is not None:
+    print(message.cost.total, message.duration_ms)  # `total` is the amount to bill
+```
+
+`cost` and `duration_ms` are `None` while a message is running, when it failed,
+and on messages created before this feature. A cancelled run gets them a few
+seconds after `chat.cancel`: read the thread again to see them.
 
 > A run's stream is single-use: iterate it **or** await its result: the result
 > is cached, so calling `text()`/`result()` after iterating is free.
