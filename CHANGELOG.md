@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Deprecated
+- `events.ToolCall.data.description` is always `""`: the agent no longer writes a title for each
+  tool call. Label a call from `data.name` and `data.arguments` (on the `running` event; the
+  `success` and `error` events share its `correlation_id`). The field stays so older versions of
+  this SDK keep parsing the event.
+
 ## [1.4.0] - 2026-12-11
 
 ### Added
