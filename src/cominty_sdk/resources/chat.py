@@ -55,6 +55,7 @@ class ChatResource:
         thread_capabilities: AgentCapabilities | None = None,
         message_scope: MessageScope | None = None,
         max_steps: MaxSteps = SERVER_DEFAULT,
+        text_deltas: bool = False,
     ) -> StartedChat:
         """
         Start a new thread and return a handle on the assistant reply.
@@ -81,6 +82,9 @@ class ChatResource:
                 cap is not an error: the reply ends with ``status="success"`` and asks
                 whether to continue. It is a rough order of magnitude, not an exact
                 count, and does not limit tokens, cost, or duration.
+            text_deltas (bool): Also stream the reply as ``text_delta`` events while
+                the model writes it. Off by default. Feed the events to
+                :class:`~cominty_sdk.streaming.LiveReply` to follow the reply.
 
         Returns:
             StartedChat: Handle for the in-progress assistant reply. ``thread`` is set.
@@ -101,7 +105,7 @@ class ChatResource:
         raw = await self._transport.request("POST", "/chat", json_body=body)
         thread = Thread.model_validate(raw)
         reply = _live_assistant_message(thread)
-        return StartedChat(self._transport, reply.id, thread=thread)
+        return StartedChat(self._transport, reply.id, thread=thread, text_deltas=text_deltas)
 
     async def send(
         self,
@@ -112,6 +116,7 @@ class ChatResource:
         file_ids: list[str] | None = None,
         message_scope: MessageScope | None = None,
         max_steps: MaxSteps = SERVER_DEFAULT,
+        text_deltas: bool = False,
     ) -> AssistantRun:
         """
         Send a follow-up in an existing thread.
@@ -136,6 +141,9 @@ class ChatResource:
                 default (60 today), whatever earlier messages used. Pass an integer on
                 every call to keep a custom cap. Typically the answer to a "do you want
                 me to continue?" reply.
+            text_deltas (bool): Also stream the reply as ``text_delta`` events while
+                the model writes it. Off by default. Feed the events to
+                :class:`~cominty_sdk.streaming.LiveReply` to follow the reply.
 
         Returns:
             AssistantRun: Handle for the new assistant reply.
@@ -155,9 +163,15 @@ class ChatResource:
         )
         raw = await self._transport.request("POST", f"/chat/{thread_id}", json_body=body)
         reply = Message.model_validate(raw)
-        return AssistantRun(self._transport, reply.id)
+        return AssistantRun(self._transport, reply.id, text_deltas=text_deltas)
 
-    def stream(self, message_id: str | UUID) -> AssistantRun:
+    def stream(
+        self,
+        message_id: str | UUID,
+        *,
+        last_event_id: str | None = None,
+        text_deltas: bool = False,
+    ) -> AssistantRun:
         """
         Attach a handle to an assistant message that already exists.
 
@@ -165,11 +179,21 @@ class ChatResource:
 
         Args:
             message_id (str | UUID): Assistant message to stream.
+            last_event_id (str | None): Resume after this event: the ``id`` of the
+                last event you received. Events up to it are not sent again.
+            text_deltas (bool): Also stream the reply as ``text_delta`` events while
+                the model writes it. Off by default. Feed the events to
+                :class:`~cominty_sdk.streaming.LiveReply` to follow the reply.
 
         Returns:
             AssistantRun: Handle with no ``thread`` attached.
         """
-        return AssistantRun(self._transport, _as_uuid(message_id))
+        return AssistantRun(
+            self._transport,
+            _as_uuid(message_id),
+            last_event_id=last_event_id,
+            text_deltas=text_deltas,
+        )
 
     async def cancel(self, message_id: str | UUID) -> Message:
         """

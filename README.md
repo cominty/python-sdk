@@ -101,8 +101,9 @@ questions). `text()` is shorthand for `result().content`.
 
 ### Stream progress events
 
-Iterating a run yields **progress events only** (tool calls, LLM steps, the
-result event) as they happen. The finished reply is captured for you.
+Iterating a run yields **progress events** (tool calls, LLM steps, the result
+event) as they happen. The finished reply is captured for you; to see it as it is
+written, see the next section.
 
 ```python
 from cominty_sdk import events
@@ -124,6 +125,42 @@ Tool calls carry what they received and returned: `ToolCall.data.arguments` on
 `running`, `ToolCall.data.message` (the output) on `success`. Both are bounded
 before they reach you: check `data.truncated` to know whether you see the full
 content. Paid tools (image, video, music) also carry `data.cost`.
+
+### Stream the reply as it is written
+
+Pass `text_deltas=True` to `chat.start`, `chat.send` or `chat.stream` and the stream
+also carries `TextDelta` events: chunks of the reply, sent at most every 250 ms per
+model call. They are off by default.
+
+Not every chunk ends up in the reply: a model call can fail after it started writing,
+and a model can write a few words before it calls a tool. `LiveReply` keeps only the
+text of the call being written and drops the rest: feed it every event and read `text`
+(`""` while nothing is being written).
+
+```python
+from cominty_sdk import LiveReply, events
+
+run = await client.chat.start(agent_id=AGENT_ID, message="Explain X.", text_deltas=True)
+
+live = LiveReply()
+async for event in run:
+    live.apply(event)
+    if isinstance(event, events.TextDelta):
+        print(live.text)
+
+print(await run.text())  # the reply itself, once the run is over
+```
+
+`TextDelta.correlation_id` is the one of the `llm` event of the call the text comes
+from. Deltas are never stored: a finished message has none in `Message.events`.
+
+To resume a stream after a disconnect, pass the `id` of the last event you received:
+
+```python
+run = client.chat.stream(message_id, last_event_id=last_id, text_deltas=True)
+```
+
+Deltas you already saw are not sent again.
 
 ### Read the cost of a run
 

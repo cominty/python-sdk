@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-11
+
+### Added
+- Response streaming. `text_deltas=True` on `chat.start`, `chat.send` and `chat.stream` adds
+  `events.TextDelta` (`name == "text_delta"`, `data.text`) to the stream: chunks of the reply as
+  the model writes it. Off by default. `TextDelta.correlation_id` is the one of the `llm` event of
+  its model call, and deltas are never stored in `Message.events`.
+- `LiveReply`: feed it the events of a run and read `text`, the text of the model call being
+  written. It starts over with each call and clears on `intermediary_update` or a failed call.
+  The final reply is still `Message.content`.
+- `chat.stream(message_id, last_event_id=...)` resumes a stream after the last event you saw.
+
 ## [1.3.0] - 2026-12-02
 
 ### Added
@@ -293,7 +305,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial async client `AsyncCominty` covering threads, chat, messages
   (send/stream/export/cancel), files (upload/download), usage, and API tokens.
 
-[Unreleased]: https://github.com/cominty/python-sdk/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/cominty/python-sdk/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/cominty/python-sdk/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/cominty/python-sdk/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/cominty/python-sdk/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/cominty/python-sdk/compare/v1.0.0...v1.1.0

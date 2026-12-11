@@ -1,4 +1,5 @@
-# Progress events, not tokens. Lines without a correlation_id are not events.
+# Progress events and, when asked for, text_delta chunks of the reply. Lines without a
+# correlation_id are not events.
 
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ __all__ = [
     "UploadingFile",
     "LlmStep",
     "IntermediaryUpdate",
+    "TextDelta",
     "ToolCall",
     "Result",
     "UnknownEvent",
@@ -148,6 +150,13 @@ class _IntermediaryUpdateData(BaseModel):
     """``True`` when ``message`` was cut."""
 
 
+class _TextDeltaData(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    text: str
+    """A chunk of the reply, appended to the ones before it."""
+
+
 class _ToolCallData(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -209,6 +218,20 @@ class IntermediaryUpdate(_EventBase):
     data: _IntermediaryUpdateData
 
 
+class TextDelta(_EventBase):
+    """A chunk of the reply as the model writes it. Only sent when asked for with
+    ``text_deltas=True``. ``status`` is always ``running``.
+
+    ``correlation_id`` is the one of the ``llm`` event of the model call the text
+    comes from. The text of a call that fails, and the text the model writes before
+    a tool call, are not part of the final reply: :class:`~.streaming.LiveReply`
+    applies that rule. Never stored in ``Message.events``: a finished message has none.
+    """
+
+    name: Literal["text_delta"]
+    data: _TextDeltaData
+
+
 class ToolCall(_EventBase):
     name: Literal["tool_call"]
     """``status`` discriminates the phase: ``running`` / ``success`` / ``error``."""
@@ -235,6 +258,7 @@ _Known: TypeAlias = Annotated[
         UploadingFile,
         LlmStep,
         IntermediaryUpdate,
+        TextDelta,
         ToolCall,
         Result,
     ],

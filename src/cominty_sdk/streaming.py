@@ -4,14 +4,14 @@ from collections.abc import AsyncGenerator, AsyncIterator
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from .events import AnyEvent, parse_event
+from .events import AnyEvent, IntermediaryUpdate, LlmStep, TextDelta, parse_event
 from .exceptions import SDKError, StreamInterrupted
 from .models.chat import Message, Question, Thread
 
 if TYPE_CHECKING:
     from ._transport import AsyncTransport
 
-__all__ = ["AssistantRun", "StartedChat"]
+__all__ = ["AssistantRun", "LiveReply", "StartedChat"]
 
 _SHUTDOWN_KEY = "__server_is_shutting_down"
 
@@ -30,11 +30,13 @@ class AssistantRun:
         *,
         thread: Thread | None = None,
         last_event_id: str | None = None,
+        text_deltas: bool = False,
     ) -> None:
         self._transport = transport
         self._message_id = message_id
         self._thread = thread
         self._last_event_id = last_event_id
+        self._text_deltas = text_deltas
         self._terminal: Message | None = None
         self._consumed = False
         self._gen: AsyncGenerator[AnyEvent] | None = None
@@ -70,7 +72,10 @@ class AssistantRun:
             headers["last-event-id"] = self._last_event_id
 
         path = f"/chat/messages/{self._message_id}/stream"
-        async with self._transport.stream_lines("GET", path, headers=headers) as lines:
+        params = {"text_deltas": "true"} if self._text_deltas else None
+        async with self._transport.stream_lines(
+            "GET", path, headers=headers, params=params
+        ) as lines:
             async for obj in lines:
                 if _SHUTDOWN_KEY in obj:
                     partial = Message.model_validate(obj["partial"])
@@ -162,3 +167,56 @@ class StartedChat(AssistantRun):
     def thread(self) -> Thread:  # type: ignore[override]  # narrows Thread | None
         assert self._thread is not None  # always set by ChatResource.start
         return self._thread
+
+
+class LiveReply:
+    """The reply as it is being written, built from ``text_delta`` events.
+
+    Feed it every event of a run started with ``text_deltas=True``. :attr:`text`
+    is the text of the model call being written now: it starts over with each new
+    call and is cleared when a call ends in an error or the agent posts an
+    ``intermediary_update``. It is a live preview: once the run is over, the
+    reply is ``Message.content``.
+
+    Examples:
+        live = LiveReply()
+        async for event in run:
+            live.apply(event)
+            print(live.text)
+    """
+
+    def __init__(self) -> None:
+        self._call = -1
+        self._text: str | None = None
+
+    @property
+    def text(self) -> str:
+        """
+        Text of the call being written.
+
+        Returns:
+            str: The live text, or ``""`` when there is none.
+        """
+        return self._text or ""
+
+    def apply(self, event: AnyEvent) -> None:
+        """
+        Update the live text with one event.
+
+        Args:
+            event (AnyEvent): Any event of the stream; those that do not affect
+                the live text are ignored.
+        """
+        call = event.correlation_id
+        if isinstance(event, TextDelta):
+            if call > self._call:
+                self._call = call
+                self._text = event.data.text
+            elif call == self._call and self._text is not None:
+                self._text += event.data.text
+        elif (
+            isinstance(event, IntermediaryUpdate)
+            or (isinstance(event, LlmStep) and event.status == "error")
+        ) and call >= self._call:
+            self._call = call
+            self._text = None

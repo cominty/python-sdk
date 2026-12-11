@@ -81,6 +81,15 @@ def render(event: events.AnyEvent) -> None:
             console.print(Text(f"       ↳ reasoning hidden ({len(full)} chars)", style="dim"))
 
 
+def live(text: str) -> None:
+    """Show the reply as written so far, as one row that ends with its latest words."""
+    detail = " ".join(text.split())[-_DETAIL_W:]
+    line = Text("  ✍ ")
+    line.append(f"{'reply':<{_LABEL_W}}", style="bold")
+    line.append(f"  {detail}")
+    console.print(line, no_wrap=True, crop=True)
+
+
 def panel(text: str, *, title: str, style: str = "cyan") -> None:
     """Print arbitrary text in a bordered, titled panel."""
     console.print()

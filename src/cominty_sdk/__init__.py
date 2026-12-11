@@ -72,7 +72,7 @@ from .models.memory import (
 )
 from .models.skills import SkillFrontmatter, SkillOut, SkillSource
 from .models.sources import FileOut, SourceOut, SourceStatus, SourceStore
-from .streaming import AssistantRun, StartedChat
+from .streaming import AssistantRun, LiveReply, StartedChat
 
 try:
     __version__ = version("cominty-sdk")
@@ -83,6 +83,7 @@ __all__ = [
     "__version__",
     "AsyncCominty",
     "AssistantRun",
+    "LiveReply",
     "StartedChat",
     "events",
     # exceptions
