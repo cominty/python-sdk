@@ -162,6 +162,7 @@ class _ToolCallData(BaseModel):
 
     name: str
     description: str
+    """Deprecated: always ``""``. Label a call from ``name`` and ``arguments``."""
     arguments: dict[str, object] | None = None
     """What the tool received, bounded. Present when ``status == "running"``."""
     truncated: bool = False
