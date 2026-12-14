@@ -34,7 +34,7 @@ class CreateAgentParams(BaseModel):
     name: str = Field(min_length=1)
     description: str | None = Field(default=None, max_length=_DESCRIPTION_MAX_LENGTH)
     instructions: str | None = Field(default=None, max_length=_INSTRUCTIONS_MAX_LENGTH)
-    scope: Scope = "private"
+    scope: Scope | None = None
     capabilities: AgentCapabilities | None = None
     allow_execution_options_override: bool = False
     model_ids: list[str] | None = Field(default=None, min_length=1)
@@ -126,8 +126,8 @@ class AgentSummaryOut(BaseModel):
     """``True`` for the built-in Cominty agents, which cannot be edited or deleted."""
     scope: Scope
     owner: str
-    """Clerk user id of the creator. For an agent created with an API key, this is the
-    admin who minted the key: the ``user_id`` to chat with over key-indexed sources."""
+    """Who created the agent, for audit only: a Clerk user id (``user_...``) or, for an
+    agent created with an API key, the key itself (``key_...``). It grants no access."""
 
 
 class AgentOut(AgentSummaryOut):

@@ -8,8 +8,8 @@ and does the whole flow: drive, presigned uploads, source, first sync.
 source through ``IndexedDocumentsCapability(source_ids=[source.id])``: capabilities
 take the numeric ``id``, every ``sources`` method takes the public ``pid``.
 
-Sources created with an API key are private to the admin who minted it, so the chat
-runs with that admin's user id (``agent.owner``), not necessarily ``COMINTY_USER_ID``.
+Sources created with an API key are shared with the organization, so the chat finds
+them whatever ``COMINTY_USER_ID`` is.
 Everything created here is archived or deleted before the script exits.
 """
 
@@ -24,7 +24,6 @@ from _shared import make_client
 
 from cominty_sdk import (
     AgentCapabilities,
-    AsyncCominty,
     IndexedDocumentsCapability,
     WebCapability,
 )
@@ -68,13 +67,11 @@ async def main() -> None:
             )
             pretty.console.print(f"  [bold]agent[/]    {agent.id} owner={agent.owner}")
 
-            # Key-created sources are visible to the key owner: chat as that user.
-            async with AsyncCominty(user_id=agent.owner) as owner_client:
-                run = await owner_client.chat.start(
-                    agent_id=agent.id,
-                    message="Who owns Project Atlas, and what does support cost?",
-                )
-                pretty.answer(await run.text())
+            run = await client.chat.start(
+                agent_id=agent.id,
+                message="Who owns Project Atlas, and what does support cost?",
+            )
+            pretty.answer(await run.text())
         finally:
             if agent is not None:
                 await client.agents.delete(agent.id)

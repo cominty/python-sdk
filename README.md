@@ -53,16 +53,17 @@ uv add cominty-sdk
 You need two things, both from [platform.cominty.ai](https://platform.cominty.ai):
 
 1. **API key** → [platform.cominty.ai/api-keys](https://platform.cominty.ai/api-keys) (shown once: copy it).
-2. **Your user id** → avatar (top right) → **Profile**. It looks like `user_31HPTBuBvX20xlQNAbvxjOxPbKB`.
+2. **A user id**: any tag of your own for your end user, such as your customer id `customer_42` (1 to 255 characters).
 
-The user id identifies the end user every request acts on behalf of. It's set
+The user id is a tag for your own end user. It groups
+threads and grants no access: a run uses the access of the member who minted the key. It's set
 **once on the client** (or via `COMINTY_USER_ID`) and applied to every call.
 
 The simplest setup is environment variables:
 
 ```bash
 export COMINTY_API_KEY="<your API key>"
-export COMINTY_USER_ID="user_..."
+export COMINTY_USER_ID="customer_42"
 ```
 
 ```python
@@ -73,10 +74,11 @@ async with AsyncCominty() as client:  # picks both up from the environment
 …or pass them explicitly (explicit arguments win over the environment):
 
 ```python
-client = AsyncCominty(api_token="<your API key>", user_id="user_...")
+client = AsyncCominty(api_token="<your API key>", user_id="customer_42")
 ```
 
-A malformed `user_id` is rejected at construction, not as a server error later.
+A `user_id` that is empty, longer than 255 characters or padded with spaces is rejected at
+construction, not as a server error later.
 
 ### Picking an agent
 
@@ -398,7 +400,7 @@ A few other things worth knowing:
 `client.sources` turns files on disk into a searchable document source in one call. Pass a
 file, a folder (its top-level files), or a list of files. The SDK creates the drive, uploads
 every file with a presigned URL (your API key never reaches the storage backend), creates a
-private drag-and-drop source over it, and the first sync starts.
+drag-and-drop source over it, shared with the organization, and the first sync starts.
 
 ```python
 from pathlib import Path
@@ -428,15 +430,15 @@ A source holds at most 50 files, checked before the first upload. `wait_synced` 
 `SourceSyncFailed` (with `.source`) if the source stops in `error`, `paused`, `archived`
 or `daily_quota_reached`, and `asyncio.TimeoutError` after `timeout` seconds (600 by default).
 
-> **Known limitation.** Sources created with an API key are private to the admin who minted
-> the key. A chat that searches them must use that admin's Clerk id as the client's `user_id`:
-> it is `agent.owner` on any agent the key created. With another `user_id`, the agent's
-> document tool reports no authorized source.
+Sources created with a key are shared with the organization: every member and key can search
+them, whatever `user_id` the client carries.
 
 ### Agents
 
 `client.agents` lists the agents a key can use (built-in Cominty agents, organization agents,
-and the key owner's own) and manages custom ones.
+and the ones the key's minter still holds privately from before) and manages custom ones.
+New agents are shared with the organization: leave `scope` out. `scope="private"` is
+rejected.
 
 ```python
 for a in await client.agents.list():
@@ -447,7 +449,7 @@ models = await client.agents.list_models()  # selectable model catalog
 agent = await client.agents.create(
     name="Support",
     instructions="Answer from the docs. Be brief.",
-    scope="organization",  # default "private"
+    scope="organization",  # same as leaving it out: "private" is rejected
     capabilities=AgentCapabilities(web=WebCapability(activation="never")),
     model_ids=[models[0].id],  # failover chain; omit for the default
 )
@@ -625,7 +627,7 @@ which ships in the dev extras:
 
 ```bash
 uv sync --all-extras --dev                 # installs rich (or: pip install rich)
-export COMINTY_API_KEY=... COMINTY_USER_ID=user_...
+export COMINTY_API_KEY=... COMINTY_USER_ID=customer_42
 python examples/01_stream_events.py
 ```
 

@@ -25,11 +25,18 @@ def test_explicit_user_id_beats_env(monkeypatch: pytest.MonkeyPatch) -> None:
     assert client.user_id == VALID_USER_ID
 
 
-@pytest.mark.parametrize("bad", ["", "nope", "user_short", "31HPTBuBvX20xlQNAbvx" * 2])
+@pytest.mark.parametrize("bad", [" padded", "padded ", "x" * 256, "two\nlines ", "customer_42\n"])
 def test_malformed_user_id_rejected_locally(bad: str, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("COMINTY_USER_ID", raising=False)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="invalid user_id"):
         AsyncCominty(api_token="t", user_id=bad, base_url="https://x.test")
+
+
+@pytest.mark.parametrize("tag", ["customer-42", "a", "acme corp / eu", "x" * 255, "key_1234"])
+def test_any_end_user_tag_is_accepted(tag: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("COMINTY_USER_ID", raising=False)
+    client = AsyncCominty(api_token="t", user_id=tag, base_url="https://x.test")
+    assert client.user_id == tag
 
 
 def test_api_token_required(monkeypatch: pytest.MonkeyPatch) -> None:

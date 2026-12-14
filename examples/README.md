@@ -12,7 +12,7 @@ They read credentials from the environment, so set these once:
 
 ```bash
 export COMINTY_API_KEY="<your API key>"     # platform.cominty.ai -> API keys
-export COMINTY_USER_ID="user_..."           # platform.cominty.ai -> Profile
+export COMINTY_USER_ID="customer_42"       # any tag for your end user
 # optional:
 export COMINTY_AGENT_ID="__cominty_agents::agent.chat"   # else the default is used
 export COMINTY_BASE_URL="https://ds-staging.cominty.com"    # staging, else production

@@ -59,14 +59,14 @@ class SourceConfig(BaseModel):
 
 
 class CreateSourceParams(BaseModel):
-    """Body of ``POST /dc/sources``. API keys may only create private drag-and-drop
-    sources, so ``store`` and ``scope`` are fixed rather than exposed."""
+    """Body of ``POST /dc/sources``. API keys may only create drag-and-drop sources, so
+    ``store`` is fixed. ``scope`` is left to the server: Platform sources are shared with
+    the organization."""
 
     model_config = ConfigDict(strict=True, extra="forbid")
 
     name: str | None = None
     store: Literal["draganddrop"] = "draganddrop"
-    scope: Literal["private"] = "private"
     config: SourceConfig
 
 

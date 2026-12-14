@@ -106,7 +106,7 @@ async def test_create_zips_a_folder_and_posts_multipart(
     assert isinstance(skill, SkillOut)
     request = route.calls.last.request
     assert "x-cominty-token" in request.headers
-    assert _form_fields(request) == {"display_name": "Release notes", "scope": "private"}
+    assert _form_fields(request) == {"display_name": "Release notes"}
     filename, content = _zip_part(request)
     assert filename == "release-notes.zip"
     with zipfile.ZipFile(io.BytesIO(content)) as archive:

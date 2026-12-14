@@ -4,7 +4,7 @@ Every example builds its client through :func:`make_client`, which reads
 credentials from the environment:
 
     export COMINTY_API_KEY="<your API key>"      # platform.cominty.ai -> API keys
-    export COMINTY_USER_ID="user_..."            # platform.cominty.ai -> Profile
+    export COMINTY_USER_ID="customer_42"        # any tag for your end user
     export COMINTY_AGENT_ID="__cominty_agents::agent.chat"   # optional, has a default
 
 The SDK reads ``COMINTY_API_KEY``, ``COMINTY_USER_ID``

@@ -149,9 +149,9 @@ async def test_create_sends_only_the_given_fields_plus_defaults(
     agent = await client.agents.create(name="Support")
 
     assert isinstance(agent, AgentOut)
+    # `scope` is left to the server: Platform agents are shared with the organization
     assert json.loads(route.calls.last.request.content) == {
         "name": "Support",
-        "scope": "private",
         "allow_execution_options_override": False,
     }
 

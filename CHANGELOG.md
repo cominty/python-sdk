@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Platform shares every resource with the organization. `agents.create`, `skills.create` and
+  `sources.create` no longer send `scope="private"`: leave `scope` out and the resource is shared
+  with the organization. `scope="private"` is rejected by the API (422). `sources.create` has no
+  `scope` parameter any more.
+- `user_id` is an end-user tag that groups threads and grants no access. Any tag of 1 to 255
+  characters is accepted (it used to have to be a Clerk id `user_...`), so you can pass your own
+  customer id. A run now uses the access of the member who minted the key, never the tag.
+- `AgentOut.owner` is now `key_<id>` for an agent created with a key (it was the Clerk id of the
+  member who minted the key). It is for audit only.
+
+### Added
+- `threads.list(all_users=True)` lists every thread of the organization instead of only the ones
+  tagged with the client's `user_id`.
+
 ## [1.4.0] - 2026-12-11
 
 ### Added

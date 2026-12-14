@@ -22,26 +22,28 @@ class ThreadsResource:
         limit: int = 50,
         page: int = 0,
         terms: list[str] | None = None,
+        all_users: bool = False,
     ) -> list[ThreadSummary]:
         """
-        List the current user's threads, newest first.
+        List threads, newest first.
 
-        Sends ``GET /chat`` scoped to the client's ``user_id``. Summaries do not
-        include messages. Call :meth:`get` to load a thread's contents.
+        Sends ``GET /chat``, by default only the threads tagged with the client's
+        ``user_id``. Summaries do not include messages. Call :meth:`get` to load a
+        thread's contents.
 
         Args:
             limit (int): Page size. Default is 50.
             page (int): Zero-based page index. Default is 0.
             terms (list[str] | None): Free-text search terms. Omit to list everything.
+            all_users (bool): List every thread of the organization instead of only the
+                ones tagged with the client's ``user_id``. Default is ``False``.
 
         Returns:
             list[ThreadSummary]: Matching thread summaries.
         """
-        params: dict[str, object] = {
-            "user_id": self._user_id,
-            "limit": limit,
-            "page": page,
-        }
+        params: dict[str, object] = {"limit": limit, "page": page}
+        if not all_users:
+            params["user_id"] = self._user_id
         if terms is not None:
             params["terms"] = terms
         raw = await self._transport.request("GET", "/chat", params=params)

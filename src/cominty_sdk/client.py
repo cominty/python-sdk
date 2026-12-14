@@ -37,7 +37,8 @@ class AsyncCominty:
         close with ``async with`` or :meth:`close`.
 
         Args:
-            user_id (str | None): End user every call acts on behalf of.
+            user_id (str | None): End-user tag every call carries, for example your own
+                customer id. It groups threads and grants no access.
                 Falls back to ``COMINTY_USER_ID``.
             api_token (str | None): API key. Falls back to ``COMINTY_API_KEY``.
             base_url (str | None): API origin. Falls back to ``COMINTY_BASE_URL``,
@@ -46,10 +47,10 @@ class AsyncCominty:
 
         Raises:
             ValueError: ``api_token`` or ``user_id`` is missing, or ``user_id``
-                is not a Cominty user id.
+                is not a valid tag (1 to 255 characters, no leading or trailing space).
 
         Examples:
-            async with AsyncCominty(api_token="...", user_id="user_...") as client:
+            async with AsyncCominty(api_token="...", user_id="customer_42") as client:
                 run = await client.chat.start(agent_id="agt_1", message="Hello")
                 print(await run.text())
         """

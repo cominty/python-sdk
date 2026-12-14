@@ -83,23 +83,21 @@ class ThreadInception(str, Enum):
     routine = "routine"
 
 
-# Cominty user ids are Clerk-issued: "user_" + a base58-ish token,
-# e.g. "user_31HPTBuBvX20xlQNAbvxjOxPbKB".
-_USER_ID_PATTERN = re.compile(r"^user_[A-Za-z0-9]{20,}$")
+_USER_ID_PATTERN = re.compile(r"\S(?:.{0,253}\S)?")
 
 
 def validate_user_id(value: str) -> str:
-    if not _USER_ID_PATTERN.match(value):
+    # fullmatch: `$` alone would let a trailing newline through
+    if not _USER_ID_PATTERN.fullmatch(value):
         raise ValueError(
-            "expected a Cominty user id like 'user_xxxxxxxxxxxxxxxxxPbKB' "
-            "('user_' prefix + alphanumeric token). Find yours at "
-            "platform.cominty.ai -> avatar (top right) -> Profile"
+            "expected an end-user tag of 1 to 255 characters without leading or "
+            "trailing spaces, for example your own customer id"
         )
     return value
 
 
 UserId: TypeAlias = Annotated[str, AfterValidator(validate_user_id)]
-"""A Cominty (Clerk) user id, pattern-checked before any request is sent so a
+"""An end-user tag, checked before any request is sent so a
 typo'd or malformed id fails locally instead of as a server 400/404."""
 
 

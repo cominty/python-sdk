@@ -40,7 +40,8 @@ class AgentsResource:
         List the agents this API key can use.
 
         Sends ``GET /agents``: the built-in Cominty agents (``managed=True``), the
-        organization-scoped agents, and the agents owned by the key's creator.
+        organization-scoped agents, and the legacy private agents of the member who
+        minted the key.
 
         Returns:
             list[AgentSummaryOut]: Summaries without ``instructions`` or ``models``.
@@ -84,7 +85,7 @@ class AgentsResource:
         name: str,
         description: str | None = None,
         instructions: str | None = None,
-        scope: Scope = "private",
+        scope: Scope | None = None,
         capabilities: AgentCapabilities | None = None,
         allow_execution_options_override: bool = False,
         model_ids: list[str] | None = None,
@@ -92,14 +93,16 @@ class AgentsResource:
         """
         Create a custom agent.
 
-        Sends ``POST /agents``. The agent is owned by the admin who minted the API key
-        (``AgentOut.owner``) and lives in the key's organization.
+        Sends ``POST /agents``. The agent lives in the key's organization and every
+        member and key of it can use and edit it. ``AgentOut.owner`` is the key.
 
         Args:
             name (str): Display name.
             description (str | None): Short description, at most 500 characters.
             instructions (str | None): System instructions, at most 30 000 characters.
-            scope (Scope): ``"private"`` (the owner only, default) or ``"organization"``.
+            scope (Scope | None): Leave it out: Platform agents are shared with the
+                organization. ``"private"`` is rejected (422) and ``"organization"`` is
+                the same as leaving it out.
             capabilities (AgentCapabilities | None): Tools the agent may use. Omitted
                 capabilities keep the platform defaults. ``capabilities.memory`` sets
                 the agent's memory namespace.

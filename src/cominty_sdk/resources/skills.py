@@ -33,8 +33,8 @@ class SkillsResource:
         List the skills this API key can give to an agent.
 
         Sends ``GET /skills``: the built-in Cominty skills (``source="cominty"``),
-        the organization-scoped custom skills, and the custom skills owned by the
-        key's creator. Pass a skill's ``id`` in ``SkillsCapability.include``.
+        the organization-scoped custom skills, and the legacy private skills of the
+        member who minted the key. Pass a skill's ``id`` in ``SkillsCapability.include``.
 
         Returns:
             list[SkillOut]: The visible skills, each with its default version's frontmatter.
@@ -47,7 +47,7 @@ class SkillsResource:
         file: bytes | os.PathLike[str],
         *,
         display_name: str,
-        scope: Scope = "private",
+        scope: Scope | None = None,
     ) -> SkillOut:
         """
         Upload a new custom skill.
@@ -62,7 +62,8 @@ class SkillsResource:
                 memory (``SKILL.md`` must sit at its root); a ``.zip`` path or raw zip
                 bytes are sent as they are. A plain ``str`` is rejected.
             display_name (str): Name shown in the console, 1 to 100 characters.
-            scope (Scope): ``"private"`` (default) or ``"organization"``.
+            scope (Scope | None): Leave it out: Platform skills are shared with the
+                organization. ``"private"`` is rejected (422).
 
         Returns:
             SkillOut: The new skill, its frontmatter parsed by the server.
@@ -83,7 +84,7 @@ class SkillsResource:
         raw = await self._transport.request(
             "POST",
             "/skills",
-            data=params.model_dump(mode="json"),
+            data=params.model_dump(mode="json", exclude_none=True),
             files={"file": (filename, content, _ZIP_MIMETYPE)},
         )
         return SkillOut.model_validate(raw)
@@ -112,8 +113,8 @@ class SkillsResource:
 
         Raises:
             InvalidParams: No field was passed, or ``display_name`` is out of range.
-            NotFoundError: No such custom skill owned by the key's creator (built-in
-                skills included).
+            NotFoundError: No such custom skill this key can write (built-in skills
+                included).
         """
         try:
             params = UpdateSkillParams(display_name=display_name, active=active, scope=scope)
@@ -144,7 +145,7 @@ class SkillsResource:
         Raises:
             InvalidParams: Same local checks on ``file`` as :meth:`create`.
             OSError: ``file`` is a path that cannot be read.
-            NotFoundError: No such custom skill owned by the key's creator.
+            NotFoundError: No such custom skill this key can write.
             APIError: The server rejected the archive (422 or 413).
         """
         filename, content = await _zip_bytes(file, context="skills.upload_version")
@@ -168,7 +169,7 @@ class SkillsResource:
             None: The skill is gone.
 
         Raises:
-            NotFoundError: No such custom skill owned by the key's creator.
+            NotFoundError: No such custom skill this key can write.
         """
         await self._transport.request("DELETE", f"/skills/{_path(skill_id)}")
 

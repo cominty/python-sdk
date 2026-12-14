@@ -66,14 +66,12 @@ class SourcesResource:
         One call does the whole flow: ``POST /drives`` creates the container, every
         file goes through the presigned upload (``GET /drives/{id}/upload``, a direct
         upload to storage, ``POST /drives/upload``), then ``POST /dc/sources``
-        creates a private drag-and-drop source over the drive. Its first sync starts
-        at once; await :meth:`wait_synced` before searching it. Files are uploaded
-        one after the other and read off the event loop.
+        creates a drag-and-drop source over the drive, shared with the organization.
+        Its first sync starts at once; await :meth:`wait_synced` before searching it.
+        Files are uploaded one after the other and read off the event loop.
 
-        Chats that search this source must run with ``user_id`` set to the Clerk id
-        of the admin who minted the API key (``AgentOut.owner`` on any agent the key
-        created). With another ``user_id`` the agent's document tool finds no
-        authorized source.
+        Every member and key of the organization can search this source, whatever
+        ``user_id`` the client carries.
 
         Args:
             files (LocalFiles): A file path, a folder path (its top-level files, hidden

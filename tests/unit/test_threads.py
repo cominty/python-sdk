@@ -48,6 +48,18 @@ async def test_list_scopes_to_client_user_id(
     assert params["page"] == "0"
 
 
+async def test_list_all_users_does_not_filter_on_the_client_user_id(
+    client: AsyncCominty, mock_api: respx.MockRouter
+) -> None:
+    route = mock_api.get("/chat").mock(return_value=httpx.Response(200, json=[]))
+
+    await client.threads.list(all_users=True)
+
+    params = route.calls.last.request.url.params
+    assert "user_id" not in params
+    assert params["limit"] == "50"
+
+
 async def test_list_passes_pagination_and_terms(
     client: AsyncCominty, mock_api: respx.MockRouter
 ) -> None:

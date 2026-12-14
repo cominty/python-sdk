@@ -35,7 +35,7 @@ class CreateSkillParams(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
 
     display_name: str = Field(min_length=1, max_length=_DISPLAY_NAME_MAX_LENGTH)
-    scope: Scope = "private"
+    scope: Scope | None = None
 
 
 class UpdateSkillParams(BaseModel):

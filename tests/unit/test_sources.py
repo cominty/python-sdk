@@ -152,7 +152,6 @@ async def test_create_from_folder_runs_drive_uploads_then_source(
     }
     assert json.loads(routes.create_source.calls.last.request.content) == {
         "store": "draganddrop",
-        "scope": "private",
         "config": {"drive_id": DRIVE_ID},
     }
 
