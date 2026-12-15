@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-15
+
 ### Deprecated
 - `events.ToolCall.data.description` is always `""`: the agent no longer writes a title for each
   tool call. Label a call from `data.name` and `data.arguments` (on the `running` event; the
@@ -311,7 +313,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial async client `AsyncCominty` covering threads, chat, messages
   (send/stream/export/cancel), files (upload/download), usage, and API tokens.
 
-[Unreleased]: https://github.com/cominty/python-sdk/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/cominty/python-sdk/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/cominty/python-sdk/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/cominty/python-sdk/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/cominty/python-sdk/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/cominty/python-sdk/compare/v1.1.0...v1.2.0
