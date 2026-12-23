@@ -4,12 +4,13 @@ import re
 from datetime import datetime
 from decimal import Decimal
 from enum import Enum
-from typing import Annotated, Any, Literal, Union
+from typing import Annotated, Any, Literal, Optional, Union
 from uuid import UUID
 
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     field_validator,
@@ -33,6 +34,8 @@ __all__ = [
     "HumanMessage",
     "StartChatOptions",
     "StartChatParams",
+    "SendMessageOptions",
+    "SendMessageParams",
     "UpdateThreadParams",
     "ExportMessageParams",
     "UploadFileParams",
@@ -132,6 +135,18 @@ class HumanMessage(BaseModel):
     scope: MessageScope | None = None
 
 
+def _reject_explicit_none(value: object) -> object:
+    # Validators skip defaults, so this only fires on an explicit None.
+    if value is None:
+        raise ValueError("expected an integer >= 1, or leave it unset for the server default")
+    return value
+
+
+_MaxStepsOption: TypeAlias = Annotated[
+    Optional[int], Field(ge=1), BeforeValidator(_reject_explicit_none)
+]
+
+
 class StartChatOptions(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
 
@@ -139,19 +154,11 @@ class StartChatOptions(BaseModel):
     user_id: UserId
     """Required: the API-token endpoint rejects a missing ``user_id`` with 400."""
     capabilities: AgentCapabilities | None = None
-    """Thread-level override, frozen once the thread starts. ``start`` only."""
-    max_steps: int | None = Field(default=None, ge=1)
+    """Thread-level override, kept until another agent takes over the thread. ``start`` only."""
+    max_steps: _MaxStepsOption = None
     """Tool-round cap for this message only. Omit to let the server apply its
     default. ``None`` is the "omitted" state, never a value: an explicit ``None``
     is rejected, since the API has no "unlimited" and answers ``null`` with a 422."""
-
-    @field_validator("max_steps", mode="before")
-    @classmethod
-    def _reject_explicit_none(cls, value: object) -> object:
-        # Validators skip defaults, so this only fires on an explicit None.
-        if value is None:
-            raise ValueError("expected an integer >= 1, or leave it unset for the server default")
-        return value
 
 
 class StartChatParams(BaseModel):
@@ -160,6 +167,23 @@ class StartChatParams(BaseModel):
     message: HumanMessage
     options: StartChatOptions
     name: str | None = None
+
+
+class SendMessageOptions(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    agent_id: str | None = None
+    """Omit to keep the thread's agent."""
+    user_id: UserId
+    max_steps: _MaxStepsOption = None
+    """Same rule as ``StartChatOptions.max_steps``."""
+
+
+class SendMessageParams(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    message: HumanMessage
+    options: SendMessageOptions
 
 
 class UpdateThreadParams(BaseModel):

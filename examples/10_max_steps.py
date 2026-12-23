@@ -49,7 +49,6 @@ async def main() -> None:
         # The new message gets its own cap; nothing is inherited from turn 1.
         second = await client.chat.send(
             first.thread.id,
-            agent_id=AGENT_ID,
             message="Yes, continue.",
             max_steps=10,
         )
@@ -59,7 +58,6 @@ async def main() -> None:
         # Explicit server default: same as omitting the argument.
         third = await client.chat.send(
             first.thread.id,
-            agent_id=AGENT_ID,
             message="Now give it to me in one sentence.",
             max_steps=SERVER_DEFAULT,
         )

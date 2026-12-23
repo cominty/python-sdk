@@ -48,6 +48,85 @@ async def test_posts_to_thread_with_body(
     }
 
 
+@pytest.mark.parametrize("explicit", [False, True])
+async def test_omits_agent_id_to_keep_the_agent_of_the_thread(
+    client: AsyncCominty, mock_api: respx.MockRouter, make_message: MakeMessage, explicit: bool
+) -> None:
+    route = mock_api.post(f"/chat/{THREAD_ID}").mock(
+        return_value=httpx.Response(
+            200, json=make_message(id=ASSISTANT_MSG_ID, role="assistant", live=True)
+        )
+    )
+
+    if explicit:
+        await client.chat.send(THREAD_ID, message="and again", agent_id=None)
+    else:
+        await client.chat.send(THREAD_ID, message="and again")
+
+    assert json.loads(route.calls.last.request.content) == {
+        "message": {"content": "and again"},
+        "options": {"user_id": USER_ID},
+    }
+
+
+async def test_omits_agent_id_with_every_other_option(
+    client: AsyncCominty, mock_api: respx.MockRouter, make_message: MakeMessage
+) -> None:
+    route = mock_api.post(f"/chat/{THREAD_ID}").mock(
+        return_value=httpx.Response(
+            200, json=make_message(id=ASSISTANT_MSG_ID, role="assistant", live=True)
+        )
+    )
+
+    await client.chat.send(
+        THREAD_ID,
+        message="and again",
+        file_ids=["file_1"],
+        message_scope=MessageScope(mcp=McpScope(enabled=False)),
+        max_steps=10,
+    )
+
+    assert json.loads(route.calls.last.request.content) == {
+        "message": {
+            "content": "and again",
+            "file_ids": ["file_1"],
+            "scope": {"mcp": {"enabled": False}},
+        },
+        "options": {"user_id": USER_ID, "max_steps": 10},
+    }
+
+
+async def test_agent_id_of_another_type_raises_invalid_params(
+    client: AsyncCominty, mock_api: respx.MockRouter
+) -> None:
+    route = mock_api.post(f"/chat/{THREAD_ID}")
+
+    with pytest.raises(InvalidParams) as exc:
+        await client.chat.send(
+            THREAD_ID,
+            message="hi",
+            agent_id=42,  # type: ignore[arg-type]
+        )
+
+    assert exc.value.errors[0]["param"] == "agent_id"
+    assert not route.called
+
+
+async def test_sends_an_empty_agent_id_as_given(
+    client: AsyncCominty, mock_api: respx.MockRouter, make_message: MakeMessage
+) -> None:
+    # Never read as "left out": the API refuses it.
+    route = mock_api.post(f"/chat/{THREAD_ID}").mock(
+        return_value=httpx.Response(
+            200, json=make_message(id=ASSISTANT_MSG_ID, role="assistant", live=True)
+        )
+    )
+
+    await client.chat.send(THREAD_ID, message="hi", agent_id="")
+
+    assert json.loads(route.calls.last.request.content)["options"]["agent_id"] == ""
+
+
 async def test_returns_run_for_new_reply(
     client: AsyncCominty, mock_api: respx.MockRouter, make_message: MakeMessage
 ) -> None:
