@@ -4,7 +4,7 @@
 
 Two scopes, one rule: the keyword name tells you the scope.
 
-- ``thread_capabilities``: set when the thread starts, frozen for its lifetime.
+- ``thread_capabilities``: set when the thread starts, kept until another agent takes it over.
 - ``message_scope``: turn a capability on/off or narrow it for one message.
 
 Every capability is an explicit object (``WebCapability``, ``McpCapability``, ...)
@@ -52,7 +52,6 @@ async def main() -> None:
 
         follow_up = await client.chat.send(
             run.thread.id,
-            agent_id=AGENT_ID,
             message="Now answer from our documents only.",
             message_scope=MessageScope(
                 web=WebScope(enabled=False),

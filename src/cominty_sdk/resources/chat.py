@@ -21,6 +21,7 @@ from cominty_sdk.models.chat import (
     MaxSteps,
     Message,
     MessageRole,
+    SendMessageParams,
     StartChatParams,
     Thread,
     UploadFileParams,
@@ -69,11 +70,11 @@ class ChatResource:
             name (str | None): Thread title. Omit it to leave the thread unnamed.
             file_ids (list[str] | None): Uploaded file ids attached to the message.
             thread_capabilities (AgentCapabilities | None): Overrides some of the
-                agent's capabilities for this thread, frozen for its lifetime. Each
-                capability you pass replaces the agent's; the others keep the agent's
-                value. A follow-up cannot change it. ``memory`` freezes the thread's
-                memory bag. With capabilities but no ``memory``, the thread uses the
-                agent's namespace, or runs without memory if the agent has none.
+                agent's capabilities for this thread, until a follow-up passes another
+                agent. Each capability you pass replaces the agent's; the others keep
+                the agent's value. ``memory`` sets the thread's memory bag. With
+                capabilities but no ``memory``, the thread uses the agent's namespace,
+                or runs without memory if the agent has none.
             message_scope (MessageScope | None): Turns a capability on
                 or off, or narrows its allowlist, for this first message only.
             max_steps (MaxSteps): Cap on the agent's tool rounds for this
@@ -93,6 +94,7 @@ class ChatResource:
             InvalidParams: A parameter failed local validation.
         """
         body = self._build_body(
+            StartChatParams,
             agent_id=agent_id,
             message=message,
             name=name,
@@ -112,7 +114,7 @@ class ChatResource:
         thread_id: str | UUID,
         *,
         message: str,
-        agent_id: str,
+        agent_id: str | None = None,
         file_ids: list[str] | None = None,
         message_scope: MessageScope | None = None,
         max_steps: MaxSteps = SERVER_DEFAULT,
@@ -124,17 +126,22 @@ class ChatResource:
         Sends ``POST /chat/{thread_id}``. The response is the new assistant
         message, not the whole thread, so the returned run has no ``thread``.
         Pass a suggested option, or free text, as ``message`` to answer an
-        agent question. The thread's memory bag, if any, was fixed at
-        ``start``: a follow-up cannot change it.
+        agent question.
+
+        Leave ``agent_id`` out to go on with the agent, the capabilities and the
+        memory bag of the thread. Passing the thread's own agent does the same.
+        Passing another agent hands the thread over to it: the thread then has the
+        capabilities and the memory bag of that agent.
 
         Args:
             thread_id (str | UUID): Thread to continue.
             message (str): Follow-up text.
-            agent_id (str): Managed agent that handles this turn.
+            agent_id (str | None): Managed agent that handles the thread from this
+                message on. Omit it to keep the thread's agent.
             file_ids (list[str] | None): Uploaded file ids attached to the message.
             message_scope (MessageScope | None): Turns a capability on
                 or off, or narrows its allowlist, for this message only. Limited to
-                what the thread was started with.
+                the thread's capabilities.
             max_steps (MaxSteps): Cap on the agent's tool rounds for this
                 message, an integer ``>= 1``. The cap is per message, not per thread:
                 a follow-up that leaves it at ``SERVER_DEFAULT`` runs with the server
@@ -152,11 +159,10 @@ class ChatResource:
             InvalidParams: A parameter failed local validation.
         """
         body = self._build_body(
+            SendMessageParams,
             agent_id=agent_id,
             message=message,
-            name=None,
             file_ids=file_ids,
-            thread_capabilities=None,
             message_scope=message_scope,
             max_steps=max_steps,
             context="chat.send",
@@ -367,40 +373,40 @@ class ChatResource:
 
     def _build_body(
         self,
+        params_model: type[StartChatParams] | type[SendMessageParams],
         *,
-        agent_id: str,
+        agent_id: str | None,
         message: str,
-        name: str | None,
         file_ids: list[str] | None,
-        thread_capabilities: AgentCapabilities | None,
         message_scope: MessageScope | None,
         max_steps: MaxSteps,
         context: str,
+        name: str | None = None,
+        thread_capabilities: AgentCapabilities | None = None,
     ) -> dict[str, object]:
         # Validate the whole request in one pass so error locations are rooted
         # consistently, then surface a clean SDK error instead of raw pydantic.
         # user_id is sourced from the client, not the caller.
-        options: dict[str, object] = {
-            "agent_id": agent_id,
-            "user_id": self._user_id,
-            "capabilities": thread_capabilities,
-        }
+        options: dict[str, object] = {"agent_id": agent_id, "user_id": self._user_id}
+        # Start only: the model of a follow-up has neither field.
+        if thread_capabilities is not None:
+            options["capabilities"] = thread_capabilities
         # The sentinel leaves the key out so the server default applies. An
         # explicit None is passed through on purpose: the model rejects it.
         if max_steps is not SERVER_DEFAULT:
             options["max_steps"] = max_steps
+        request: dict[str, object] = {
+            "message": {
+                "content": message,
+                "file_ids": file_ids,
+                "scope": message_scope,
+            },
+            "options": options,
+        }
+        if name is not None:
+            request["name"] = name
         try:
-            params = StartChatParams.model_validate(
-                {
-                    "name": name,
-                    "message": {
-                        "content": message,
-                        "file_ids": file_ids,
-                        "scope": message_scope,
-                    },
-                    "options": options,
-                }
-            )
+            params = params_model.model_validate(request)
         except ValidationError as exc:
             raise InvalidParams.from_validation_error(exc, context=context) from None
         return params.model_dump(mode="json", exclude_none=True)

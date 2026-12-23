@@ -80,7 +80,7 @@ A malformed `user_id` is rejected at construction, not as a server error later.
 
 ### Picking an agent
 
-Every chat call takes an `agent_id`. Browse your agents and copy an id at
+`chat.start` takes an `agent_id`. Browse your agents and copy an id at
 [platform.cominty.ai/agents](https://platform.cominty.ai/agents): they look
 like `__cominty_agents::agent.chat`.
 
@@ -183,7 +183,7 @@ seconds after `chat.cancel`: read the thread again to see them.
 ### Continue the conversation
 
 `chat.send(thread_id, ...)` is the mirror of `start` for an existing thread:
-same arguments, same streamable run. The agent keeps the thread's context.
+same streamable run. The agent keeps the thread's context.
 
 ```python
 first = await client.chat.start(agent_id=AGENT_ID, message="Pick a language.")
@@ -191,11 +191,14 @@ await first.text()
 
 second = await client.chat.send(
     first.thread.id,
-    agent_id=AGENT_ID,
     message="Now show hello-world in it.",
 )
 print(await second.text())
 ```
+
+`agent_id` is optional on a follow-up. Without it, the thread goes on with its agent,
+capabilities and memory. Passing the thread's own agent does the same. Passing another agent
+hands the thread over to it: the thread then has that agent's capabilities and memory.
 
 ### Answer the agent's questions
 
@@ -211,7 +214,7 @@ for q in await run.questions():
     print(q.prompt, q.options)
 
 # answer = the chosen option (or free text)
-reply = await client.chat.send(run.thread.id, agent_id=AGENT_ID, message="Tomorrow 10am")
+reply = await client.chat.send(run.thread.id, message="Tomorrow 10am")
 print(await reply.text())
 ```
 
@@ -230,9 +233,7 @@ await run.text()
 
 # The cap is per message: pass it again to keep it. Leaving it out runs with
 # the server default (60 today).
-reply = await client.chat.send(
-    run.thread.id, agent_id=AGENT_ID, message="Yes, continue.", max_steps=10
-)
+reply = await client.chat.send(run.thread.id, message="Yes, continue.", max_steps=10)
 print(await reply.text())
 ```
 
@@ -391,7 +392,7 @@ A few other things worth knowing:
 - `memory.delete()` is not idempotent: deleting an already-deleted path
   raises `NotFoundError`, not a repeated success.
 - A thread is attached to a bag with `MemoryCapability` in `chat.start(thread_capabilities=...)`;
-  the bag is frozen once the thread starts (see [Capabilities](#capabilities)).
+  the thread keeps the bag until another agent takes it over (see [Capabilities](#capabilities)).
 
 ### Index local files for an agent
 
@@ -547,7 +548,7 @@ from cominty_sdk import (
 run = await client.chat.start(
     agent_id=AGENT_ID,
     message="Summarize every board deck",
-    thread_capabilities=AgentCapabilities(  # frozen for the thread, start only
+    thread_capabilities=AgentCapabilities(  # for the thread, start only
         web=WebCapability(activation="always"),
         # document_ids omitted: defaults to ALL
         indexed_documents=IndexedDocumentsCapability(activation="always", source_ids=[101]),
@@ -564,7 +565,6 @@ run = await client.chat.start(
 
 await client.chat.send(
     run.thread.id,
-    agent_id=AGENT_ID,
     message="Only deck 2024",
     message_scope=MessageScope(
         indexed_documents=IndexedDocumentsScope(enabled=True, source_ids=[101]),
@@ -591,7 +591,8 @@ await client.chat.send(
 - `MemoryCapability(activation="always", namespace=...)` attaches the thread to a memory bag,
   `MemoryCapability(activation="never")` runs it without memory. A message has no memory scope.
   Without a `memory` entry, the thread uses the agent's namespace, or no memory if the agent
-  has none. The bag is frozen for the thread: a follow-up cannot change it.
+  has none. The thread keeps its capabilities and its bag until a follow-up passes another
+  agent: it then has those of that agent.
 - `MessageScope` has no `skills` or `memory`.
 - A message can only narrow what the thread allows. The server answers 422 (`APIError`)
   when it widens an allowlist or targets a capability the thread does not have.
@@ -635,11 +636,11 @@ Both `chat.start` and `chat.send` accept:
 
 | Argument | Type | Notes |
 |----------|------|-------|
-| `agent_id` | `str` | **Required.** The agent to run. |
+| `agent_id` | `str` | The agent to run. **Required** on `start`. Optional on `send`: leave it out to keep the thread's agent. |
 | `message` | `str` | **Required.** The user's message (max 30,000 chars). |
 | `name` | `str` | `start` only: names the new thread. |
 | `file_ids` | `list[str]` | Ids of files uploaded with `chat.upload_file()` (max 5). |
-| `thread_capabilities` | `AgentCapabilities` | `start` only: capability override, frozen for the thread. Includes the memory bag (`MemoryCapability`). |
+| `thread_capabilities` | `AgentCapabilities` | `start` only: capability override, kept until another agent takes over the thread. Includes the memory bag (`MemoryCapability`). |
 | `message_scope` | `MessageScope` | Turn capabilities on/off or narrow them for this message (sent as `message.scope`). |
 | `max_steps` | `int` | Cap on tool rounds for **this message** (integer `>= 1`). Per message, not per thread. Unset (or `SERVER_DEFAULT`) means the server default, 60 today. |
 

@@ -30,6 +30,7 @@ from cominty_sdk import (
     StartedChat,
     WebCapability,
 )
+from cominty_sdk.models.chat import SendMessageOptions, StartChatOptions
 
 MakeThread = Callable[..., dict[str, Any]]
 MakeMessage = Callable[..., dict[str, Any]]
@@ -134,6 +135,27 @@ async def test_memory_namespace_is_no_longer_a_parameter(
             agent_id="agt_1", message="hi", memory_namespace="support-bot"
         )
 
+    assert not route.called
+
+
+def test_max_steps_schema_keeps_its_minimum() -> None:
+    for model in (StartChatOptions, SendMessageOptions):
+        assert model.model_json_schema()["properties"]["max_steps"] == {
+            "anyOf": [{"minimum": 1, "type": "integer"}, {"type": "null"}],
+            "default": None,
+            "title": "Max Steps",
+        }
+
+
+async def test_requires_an_agent_id(client: AsyncCominty, mock_api: respx.MockRouter) -> None:
+    route = mock_api.post("/chat")
+
+    with pytest.raises(TypeError, match="agent_id"):
+        await client.chat.start(message="hi")  # type: ignore[call-arg]
+    with pytest.raises(InvalidParams) as exc:
+        await client.chat.start(agent_id=None, message="hi")  # type: ignore[arg-type]
+
+    assert exc.value.errors[0]["param"] == "agent_id"
     assert not route.called
 
 

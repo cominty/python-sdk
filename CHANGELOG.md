@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `agent_id` is optional on `chat.send`. Leave it out and the thread goes on with its agent,
+  capabilities and memory. Code that passes it sends the same request, and `chat.start` still
+  requires it.
+- Another agent passed to `chat.send` takes the thread over with its own capabilities and
+  memory. The thread used to keep the ones it had. This comes with the API version that makes
+  `agent_id` optional, whichever version of this SDK you use.
+
 ## [1.4.1] - 2026-12-15
 
 ### Deprecated

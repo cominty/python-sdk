@@ -3,8 +3,8 @@
     python examples/03_follow_up.py
 
 ``chat.send(thread_id, ...)`` is the mirror of ``chat.start`` for an existing
-thread: same arguments, same streamable run. The agent keeps the thread's
-context, so you can build a multi-turn conversation.
+thread: same streamable run, and no ``agent_id`` to repeat. The agent keeps the
+thread's context, so you can build a multi-turn conversation.
 """
 
 from __future__ import annotations
@@ -29,7 +29,6 @@ async def main() -> None:
         # Turn 2: follow up in the SAME thread; the agent remembers turn 1.
         second = await client.chat.send(
             thread_id,
-            agent_id=AGENT_ID,
             message="Now show a 'hello world' in that language.",
         )
         pretty.rule("Turn 2")
